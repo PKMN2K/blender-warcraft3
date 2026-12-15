@@ -70,7 +70,7 @@ def _mips(pixels):
         h, w = half_h, half_w
 
 
-def _quantize(rgb):
+def _quantize(rgb, top_size):
     """One shared palette. Use exact colors for small sets and weighted median cut otherwise."""
     flat = rgb.astype(np.uint32)
     code = (flat[:, 0] << 16) | (flat[:, 1] << 8) | flat[:, 2]
@@ -78,6 +78,19 @@ def _quantize(rgb):
     if len(colors) <= 256:
         pal = (colors[:, None] >> np.array([16, 8, 0], dtype=np.uint32)).astype(np.uint8)
         return pal, inv.ravel().astype(np.uint8)
+    # A stock indexed texture can acquire hundreds of new shades when mipmaps
+    # are generated. Protect its original base-level colors before quantizing.
+    top, base_ids = np.unique(code[:top_size], return_inverse=True)
+    if len(top) <= 256:
+        shifts = np.array([16, 8, 0], dtype=np.uint32)
+        pal = (top[:, None] >> shifts).astype(np.uint8)
+        lower, lower_ids = np.unique(code[top_size:], return_inverse=True)
+        lower = (lower[:, None] >> shifts).astype(np.uint8).astype(np.float32)
+        nearest = np.zeros(len(lower), dtype=np.uint8)
+        for i in range(0, len(lower), 1024):
+            delta = lower[i:i+1024, None, :] - pal
+            nearest[i:i+1024] = np.einsum('ijk,ijk->ij', delta, delta).argmin(axis=1)
+        return pal, np.concatenate((base_ids.ravel().astype(np.uint8), nearest[lower_ids.ravel()]))
     # Bound the size of the working histogram for painted and photographic textures.
     code = ((flat[:, 0] >> 3) << 10) | ((flat[:, 1] >> 3) << 5) | (flat[:, 2] >> 3)
     counts = np.bincount(code, minlength=32768)
@@ -134,7 +147,7 @@ def encode_blp(pixels, mipmaps=True, encoding='PALETTE', quality=92):
             raise ValueError('JPEG output requires the native build')
         return _jpeg_levels(levels, quality)
     rgb = np.concatenate([img[:, :, :3].reshape(-1, 3) for img in levels])
-    palette, indices = _quantize(rgb)
+    palette, indices = _quantize(rgb, h*w)
     bgra = np.zeros((256, 4), np.uint8)
     bgra[:len(palette), :3] = palette[:, ::-1]
     alpha_bits = 8 if np.any(pixels[:, :, 3] != 255) else 0

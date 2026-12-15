@@ -11,7 +11,7 @@ import zipfile
 
 SOURCE = Path(__file__).resolve().parents[2]
 MODULE = SOURCE / 'scripts/startup/war3_classic'
-RELEASE = '0.2.0'
+RELEASE = '0.2.1'
 FOLDER = f'Blender-Warcraft3-{RELEASE}'
 ADDON = f'Warcraft3-IO-{RELEASE}-Windows-x64.zip'
 EXE = f'{FOLDER}-Windows-x64.zip'

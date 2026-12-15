@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Classic materials, local texture lookup and export sidecars."""
-from pathlib import Path, PureWindowsPath
+from pathlib import PureWindowsPath
 import re
 import bpy
 import numpy as np
@@ -193,7 +193,6 @@ class Writer:
         self.owner = rig.get('wc3_id') if rig and imported else None
         self.images = {}
         self.swatches = {}
-        self.used = set()
         self.claimed = set()
         if self.owner:
             for i in range(len(model['Textures'])):

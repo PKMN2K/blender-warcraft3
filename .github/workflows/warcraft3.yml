@@ -16,12 +16,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build and run Blender in background mode
         shell: pwsh
         run: python tools/war3/package_windows.py --test
       - name: Save verified Windows archives
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Blender-Warcraft3-Windows
           path: build/war3-dist/*

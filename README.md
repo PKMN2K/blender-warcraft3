@@ -1,10 +1,16 @@
 # Blender for Warcraft III Classic
 
-A standalone Blender 4.5.17 LTS source fork for Classic version 800 models. The built-in startup package adds MDX, MDL, BLP1 and TGA tools to **File → Import**, **File → Export** and the **Warcraft III** tab of the 3D View sidebar. You can start with an empty scene, a new mesh or an extracted model.
+[User guide](doc/warcraft3.md) · [Windows builds](https://github.com/PKMN2K/blender-warcraft3/actions/workflows/warcraft3.yml) · [Import and export code](scripts/startup/war3_classic)
+
+This standalone Blender 4.5.17 LTS fork creates and edits **Warcraft III Classic v800** models. Import and export binary **MDX**, text **MDL**, **BLP1** and **TGA** files. Build a new mesh, assign a texture, add animation sequences or edit an extracted model.
 
 The source is based on [Blender 4.5.17](https://github.com/blender/blender/tree/2f5ec98689b864802c9e4535b91b2a978ec89820). Build with Python enabled to include the [in-process codec](extern/wc3/README.md). The Windows package needs no Node.js installation, npm packages or separate converter. In the **Warcraft III** menu, import MDX or MDL, select the rig and export either format. **Export BLP1** supports both indexed and JPEG color with mipmaps. The Image Editor also has BLP commands.
 
-This is an unofficial, experimental fork. Keep original assets and test exports in your target editor. Reforged HD, MPQ and CASC are outside the scope of this build.
+**Windows x64** — Open the latest successful Windows build, download its artifact and extract it. Extract the full **Blender-Warcraft3** ZIP inside and run **blender.exe**. Press **N** in the 3D View and select **Warcraft III**. The full package includes the native codec. The smaller **Warcraft3-IO** ZIP is an optional installation for stock Blender.
+
+**Exporting edits** — Automatic export preserves imported animation tracks and texture references. Choose **Bake Sequence List** to include edited Actions and **Write BLP1** or **Write TGA** to save edited images. New models write textures automatically.
+
+**Scope** — Experimental support for loose Classic files. In-game and World Editor behavior are unverified. Read the [format limits and build instructions](doc/warcraft3.md) before replacing existing files. The Windows distribution uses the matching official Blender executable with the customized menus, startup scripts and native codec.
 
 ---
 

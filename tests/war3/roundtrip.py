@@ -2,7 +2,6 @@
 """Run in a factory-startup Blender with the fork installed. Never opens user files."""
 import base64
 import math
-import os
 from pathlib import Path
 import struct
 import sys
@@ -64,6 +63,8 @@ def image_tests(out):
             assert level.shape == expected.shape and np.abs(level.astype(int) - expected).max() <= 5
         print('PASS | native four-channel JPEG BLP1 output with alpha and rectangular mipmaps')
     rng = np.random.default_rng(42)
+    indexed = rng.integers(0, 256, (16, 16, 4), dtype=np.uint8)
+    assert np.array_equal(indexed, textures.decode_blp(textures.encode_blp(indexed)))
     full = rng.integers(0, 256, (256, 128, 4), dtype=np.uint8)
     encoded = textures.encode_blp(full)
     returned = textures.decode_blp(encoded)
@@ -143,6 +144,11 @@ def author(out):
     done(OP.wm.read_factory_settings(use_empty=True))
     done(OP.mesh.primitive_cube_add(size=2.))
     mesh = bpy.context.object
+    done(OP.import_image.wc3(filepath=str(out/'Pattern.blp')))
+    done(OP.wc3.assign_image())
+    assert materials.first_image(mesh.active_material) == bpy.context.scene.wc3_image
+    assert mesh.active_material.wc3_path == 'Pattern.blp'
+    mesh.data.materials.clear()
     mesh.scale.x = -1.5
     for i in range(2):
         mat = bpy.data.materials.new('Blue' if not i else 'White')
@@ -174,6 +180,20 @@ def author(out):
     assert m['Sequences'][0]['Name'] == 'Spin'
     assert m['Sequences'][0]['Interval'] == [0, 1000]
     assert len(m['Bones'][0]['Rotation']['Keys']) == 25
+    done(OP.wc3.sequence(remove=False))
+    second = bpy.data.actions.new('Stand')
+    rig.animation_data.action = second
+    bone.rotation_quaternion = Quaternion()
+    bone.keyframe_insert('rotation_quaternion', frame=1)
+    bone.keyframe_insert('rotation_quaternion', frame=13)
+    done(OP.wc3.sequence(remove=False))
+    assert len(motion.clips(rig)) == 2
+    done(OP.export_scene.wc3_mdl(filepath=str(out/'TwoActions.mdl')))
+    exported = codec.load(out/'TwoActions.mdl')
+    assert [seq['Name'] for seq in exported['Sequences']] == ['Spin', 'Stand']
+    assert exported['Sequences'][1]['Interval'] == [1100, 1600]
+    done(OP.wc3.sequence(remove=True))
+    assert len(motion.clips(rig)) == 1 and second in list(bpy.data.actions)
     done(OP.import_scene.wc3(filepath=str(out/'Spin.mdx')))
     bpy.context.scene.frame_set(25)
     assert abs(bpy.context.object.pose.bones[0].rotation_quaternion.angle - math.pi/3) < .001

@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Import and export actual scene geometry. Source metadata preserves non-mesh tracks."""
 from collections import defaultdict
-from copy import deepcopy
 import json
-import math
 from pathlib import Path
 
 import bpy
@@ -144,6 +142,8 @@ def _group_for(obj, vertex, names, root, warnings):
     weights.sort(reverse=True)
     if not weights:
         return (names.get(obj.parent_bone, root) if obj.parent_type == 'BONE' else root,)
+    if obj.get('wc3_geoset') is not None and abs(weights[0][0]-weights[-1][0]) < 1.e-5:
+        return tuple(sorted(i for _, i in weights))
     if len(weights) > 4 or abs(weights[0][0]-weights[-1][0]) > 1.e-4:
         warnings.add('Classic uses up to four equally weighted bones per vertex for new weights')
     return tuple(sorted(i for _, i in weights[:4]))
@@ -234,7 +234,7 @@ def _remap(model, indices):
 def _normalize(model):
     for tex in model['Textures']:
         name = tex.get('Image', '')
-        if len(name) >= 260 or any(c in name for c in '"\n\r\x00'):
+        if len(name) >= 260 or max(map(ord, name), default=0) > 255 or any(c in name for c in '"\n\r\x00'):
             raise ValueError('Invalid texture path ' + name[:80])
         tex.setdefault('ReplaceableId', 0)
         tex.setdefault('Flags', 0)
@@ -271,13 +271,13 @@ def export_model(context, path, selected=True, scale=100., texture_mode='AUTO', 
         if model['Geosets'] and not objects:
             raise ValueError('The armature has no bound meshes')
     else:
-        model = _empty(path.stem)
+        model = _empty(rig.get('wc3_name', path.stem) if rig else path.stem)
     if texture_mode == 'AUTO':
         texture_mode = 'KEEP' if original else 'BLP'
     if animation == 'AUTO':
         animation = 'KEEP' if original else 'ALL'
     if original and animation == 'KEEP' and model['Sequences']:
-        hints.add('Using the original motion tracks. Choose Bake to include edited Actions.')
+        print('Warcraft III | Using original motion tracks. Choose Bake to include edited Actions.')
     if animation == 'KEEP' and not original and rig and rig.animation_data and rig.animation_data.action:
         hints.add('Exported the rest pose without animation')
     names, root = motion.write_rig(model, rig, scale)

@@ -186,6 +186,7 @@ class IMAGE_MT_select_linked(Menu):
 
 
 class IMAGE_MT_image(Menu):
+    wc3_builtin = True
     bl_label = "Image"
 
     def draw(self, context):
@@ -200,9 +201,10 @@ class IMAGE_MT_image(Menu):
         layout.operator("image.new", text="New...", text_ctxt=i18n_contexts.id_image, icon='FILE_NEW')
         layout.operator("image.open", text="Open...", icon='FILE_FOLDER')
 
-        layout.operator("import_image.wc3", text="Open Warcraft III BLP...", icon='IMAGE_DATA')
+        layout.operator("import_image.wc3", text="Open Warcraft III Texture...", icon='IMAGE_DATA')
         if ima:
-            layout.operator("export_image.wc3_blp", text="Save Warcraft III BLP...", icon='FILE_TICK')
+            layout.operator("export_image.wc3_blp", text="Save a Copy as BLP1...", icon='FILE_TICK')
+            layout.operator("export_image.wc3_tga", text="Save a Copy as TGA...", icon='FILE_TICK')
 
         layout.operator("image.read_viewlayers")
 
