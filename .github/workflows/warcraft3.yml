@@ -1,0 +1,30 @@
+name: Warcraft III Classic Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/startup/war3_classic/**'
+      - 'tools/war3/**'
+      - 'tests/war3/**'
+      - '.github/workflows/warcraft3.yml'
+      - 'doc/warcraft3.md'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run Blender in background mode
+        shell: pwsh
+        run: python tools/war3/package_windows.py --test
+      - name: Save verified Windows archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blender-Warcraft3-Windows
+          path: build/war3-dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

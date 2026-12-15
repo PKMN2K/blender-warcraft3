@@ -167,7 +167,8 @@ def image_pixels(image):
     rgb, a = data[..., :3], data[..., 3:]
     if image.is_float and image.alpha_mode == 'PREMUL':
         np.divide(rgb, a, out=rgb, where=a > 1e-7)
-    if not image.colorspace_settings.is_data:
+    # Byte buffers already expose encoded values, while float images store scene-linear RGB.
+    if image.is_float and not image.colorspace_settings.is_data:
         rgb[:] = np.where(rgb <= .0031308, rgb*12.92, 1.055*np.maximum(rgb, 0.)**(1/2.4)-.055)
     return (data.clip(0., 1.)*255).round().astype(np.uint8)
 
