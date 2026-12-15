@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import tempfile
 
+from . import native
+
 HERE = Path(__file__).resolve().parent
 MAX_FILE = 64 * 1024 * 1024
 
@@ -37,10 +39,21 @@ def read_file(path):
 
 
 def load(path):
-    return json.loads(run('read', read_file(path)))
+    data = read_file(path)
+    if native.binary_path().is_file():
+        return native.parse(data, data.startswith(b'MDLX'))
+    return json.loads(run('read', data))
 
 
 def encode(model, fmt):
+    if native.binary_path().is_file():
+        binary = fmt == 'mdx'
+        data = native.serialize(model, binary)
+        check = native.parse(data, binary)
+        for field in ('Geosets', 'Bones', 'Materials', 'Textures', 'Sequences', 'PivotPoints'):
+            if len(check[field]) != len(model[field]):
+                raise ValueError('Export verification failed for ' + field)
+        return data
     return run(fmt, json.dumps(model, allow_nan=False, separators=(',', ':')).encode())
 
 

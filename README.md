@@ -2,7 +2,7 @@
 
 A standalone Blender 4.5.17 LTS source fork for Classic version 800 models. The built-in startup package adds MDX, MDL, BLP1 and TGA tools to **File → Import**, **File → Export** and the **Warcraft III** tab of the 3D View sidebar. You can start with an empty scene, a new mesh or an extracted model.
 
-The source is based on [Blender 4.5.17](https://github.com/blender/blender/tree/2f5ec98689b864802c9e4535b91b2a978ec89820). Build normally with Python enabled and install Node.js 22 LTS on your PATH for the offline format reader. For local development, copy [war3_classic](scripts/startup/war3_classic) into the matching Blender installation's `4.5/scripts/startup/` folder. No npm installation is required at runtime.
+The source is based on [Blender 4.5.17](https://github.com/blender/blender/tree/2f5ec98689b864802c9e4535b91b2a978ec89820). Build with Python enabled to include the [in-process codec](extern/wc3/README.md). The Windows package needs no Node.js installation, npm packages or separate converter. In the **Warcraft III** menu, import MDX or MDL, select the rig and export either format. **Export BLP1** supports both indexed and JPEG color with mipmaps. The Image Editor also has BLP commands.
 
 This is an unofficial, experimental fork. Keep original assets and test exports in your target editor. Reforged HD, MPQ and CASC are outside the scope of this build.
 

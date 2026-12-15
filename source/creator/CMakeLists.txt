@@ -442,6 +442,11 @@ endif()
 # Install Targets (Generic, All Platforms)
 
 if(WITH_PYTHON)
+  install(
+    PROGRAMS $<TARGET_FILE:wc3codec>
+    DESTINATION ${TARGETDIR_VER}/scripts/startup/war3_classic
+  )
+
   # install(CODE "message(\"copying blender scripts...\")")
 
   # do not install freestyle dir if disabled

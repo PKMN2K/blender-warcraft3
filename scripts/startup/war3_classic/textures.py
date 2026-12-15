@@ -7,20 +7,31 @@ import zlib
 
 import numpy as np
 
-from . import codec
+from . import codec, native
+import os
 
 
-def decode_blp(data):
+def decode_blp(data, level=0):
     if len(data) < 156 or data[:4] != b'BLP1':
         raise ValueError('Expected a Warcraft III BLP1 image')
     comp, depth, w, h, kind, mip, off = unpack_from('<7I', data, 4)
-    size = unpack_from('<I', data, 92)[0]
+    if not 0 <= level < 16:
+        raise ValueError('Invalid mip level')
+    w, h = max(w >> level, 1) if w else 0, max(h >> level, 1) if h else 0
+    off = unpack_from('<I', data, 28+4*level)[0]
+    size = unpack_from('<I', data, 92+4*level)[0]
     if not (0 < w <= 4096 and 0 < h <= 4096 and 156 <= off < off+size <= len(data)):
         raise ValueError('Bad BLP dimensions or mip offsets')
     if comp == 0:
         if len(data) < 160 or 160 + unpack_from('<I', data, 156)[0] > off:
             raise ValueError('Bad BLP JPEG header')
-        pixels = codec.run('jpeg', data)
+        if native.binary_path().is_file():
+            shared = unpack_from('<I', data, 156)[0]
+            pixels = native.jpeg(data[160:160+shared] + data[off:off+size], w, h)
+        elif not level:
+            pixels = codec.run('jpeg', data)
+        else:
+            raise ValueError('Install the native codec to read additional JPEG levels')
         rgba = np.frombuffer(pixels, np.uint8).reshape(h, w, 4).copy()
         if depth == 0:
             rgba[:, :, 3] = 255
@@ -95,11 +106,33 @@ def _quantize(rgb):
     return np.rint(palette).astype(np.uint8), table[code]
 
 
-def encode_blp(pixels, mipmaps=True):
+def _jpeg_levels(levels, quality):
+    h, w = levels[0].shape[:2]
+    chunks = []
+    for pixels in levels:
+        ph, pw = pixels.shape[:2]
+        chunks.append(native.jpeg(pixels[:, :, [2, 1, 0, 3]].tobytes(), pw, ph, quality))
+    # The shared prefix must end before the first variable frame dimension.
+    shared = min(624, len(os.path.commonprefix(chunks)), len(chunks[0])-2) if len(chunks)>1 else 2
+    payload = bytearray(pack('<I', shared) + chunks[0][:shared])
+    offsets, sizes = [0]*16, [0]*16
+    for i, chunk in enumerate(chunks):
+        offsets[i], sizes[i] = 156 + len(payload), len(chunk) - shared
+        payload.extend(chunk[shared:])
+    alpha = bool(np.any(levels[0][:, :, 3] != 255))
+    return pack('<4s38I', b'BLP1', 0, 8 if alpha else 0, w, h, 4 if alpha else 5,
+                int(len(chunks)>1), *offsets, *sizes) + payload
+
+
+def encode_blp(pixels, mipmaps=True, encoding='PALETTE', quality=92):
     h, w = pixels.shape[:2]
     if any(d < 1 or d > 2048 or d & (d-1) for d in (w, h)):
         raise ValueError(f'BLP1 needs power-of-two dimensions up to 2048. Resize {w} x {h} first.')
     levels = list(_mips(pixels)) if mipmaps else [pixels]
+    if encoding == 'JPEG':
+        if not native.binary_path().is_file():
+            raise ValueError('JPEG output requires the native build')
+        return _jpeg_levels(levels, quality)
     rgb = np.concatenate([img[:, :, :3].reshape(-1, 3) for img in levels])
     palette, indices = _quantize(rgb)
     bgra = np.zeros((256, 4), np.uint8)
@@ -173,10 +206,10 @@ def image_pixels(image):
     return (data.clip(0., 1.)*255).round().astype(np.uint8)
 
 
-def encode(image, kind, mipmaps=True):
+def encode(image, kind, mipmaps=True, encoding='PALETTE', quality=92):
     pix = image_pixels(image)
     if kind.lower() == 'blp':
-        return encode_blp(pix, mipmaps)
+        return encode_blp(pix, mipmaps, encoding, quality)
     if kind.lower() == 'tga':
         return encode_tga(pix)
     raise ValueError('Choose a .blp or .tga filename')

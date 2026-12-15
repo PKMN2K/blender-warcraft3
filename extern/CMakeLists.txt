@@ -117,3 +117,8 @@ endif()
 if(WITH_VULKAN_BACKEND)
   add_subdirectory(vulkan_memory_allocator)
 endif()
+
+# Codec shipped with the built-in Warcraft III operators.
+if(WITH_PYTHON)
+  add_subdirectory(wc3)
+endif()

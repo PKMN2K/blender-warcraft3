@@ -9,12 +9,12 @@ from bpy.props import (BoolProperty, CollectionProperty, EnumProperty, FloatProp
 from bpy.types import Operator, Panel, FileHandler, OperatorFileListElement
 from bpy_extras.io_utils import ImportHelper, ExportHelper, poll_file_object_drop
 
-from . import codec, materials, motion, scene, textures
+from . import codec, materials, motion, scene, textures, native
 
 bl_info = {
     'name': 'Warcraft III Classic',
     'author': 'Blender Warcraft III contributors',
-    'version': (0, 1, 0), 'blender': (4, 3, 0),
+    'version': (0, 2, 0), 'blender': (4, 3, 0),
     'location': 'File > Import / Export, 3D View > Sidebar > Warcraft III',
     'description': 'Read and write Classic MDX, MDL, BLP1 and TGA files',
     'category': 'Import-Export',
@@ -151,6 +151,10 @@ class EXPORT_SCENE_OT_wc3_mdl(Operator, _ModelExport):
 class _TextureExport(ExportHelper):
     image_name: StringProperty(name='Image', options={'SKIP_SAVE'})
     mipmaps: BoolProperty(name='Generate Mipmaps', default=True)
+    encoding: EnumProperty(name='BLP1 encoding', items=(
+        ('PALETTE', 'Indexed', 'Up to 256 colors plus a separate alpha plane'),
+        ('JPEG', 'JPEG', 'Compress blue, green, red and alpha independently')))
+    quality: IntProperty(name='JPEG quality', default=92, min=1, max=100)
 
     def invoke(self, context, event):
         img = getattr(context.space_data, 'image', None) or context.scene.wc3_image
@@ -165,7 +169,12 @@ class _TextureExport(ExportHelper):
         self.layout.prop_search(self, 'image_name', bpy.data, 'images', icon='IMAGE_DATA')
         if self.filename_ext == '.blp':
             self.layout.prop(self, 'mipmaps')
-            self.layout.label(text='BLP1  •  Indexed RGB + alpha')
+            if native.binary_path().is_file():
+                self.layout.prop(self, 'encoding')
+                if self.encoding == 'JPEG':
+                    self.layout.prop(self, 'quality')
+            else:
+                self.layout.label(text='BLP1  •  Indexed RGB + alpha')
             self.layout.label(text='Use power-of-two dimensions')
 
     def execute(self, context):
@@ -175,7 +184,10 @@ class _TextureExport(ExportHelper):
             return {'CANCELLED'}
         try:
             path = Path(bpy.path.ensure_ext(self.filepath, self.filename_ext))
-            codec.atomic(path, textures.encode(img, self.filename_ext[1:], self.mipmaps))
+            data = textures.encode(img, self.filename_ext[1:], self.mipmaps, self.encoding, self.quality)
+            if self.filename_ext == '.blp':
+                textures.decode_blp(data)
+            codec.atomic(path, data)
             return report_result(self, f'Wrote {path.name} | {img.size[0]} × {img.size[1]}', [])
         except Exception as ex:
             return report_error(self, ex)
@@ -184,7 +196,7 @@ class _TextureExport(ExportHelper):
 class EXPORT_IMAGE_OT_wc3_blp(Operator, _TextureExport):
     bl_idname = 'export_image.wc3_blp'
     bl_label = 'Export BLP1 Texture'
-    bl_description = 'Write a Warcraft III BLP1 texture with an indexed palette and optional mipmaps'
+    bl_description = 'Write a Warcraft III BLP1 texture with an indexed palette or JPEG and optional mipmaps'
     filename_ext = '.blp'
     filter_glob: StringProperty(default='*.blp', options={'HIDDEN'})
 
@@ -211,6 +223,21 @@ class WC3_OT_clip(Operator):
             return {'CANCELLED'}
         motion.set_clip(context.scene, rig, action)
         return {'FINISHED'}
+
+
+class TOPBAR_MT_wc3(bpy.types.Menu):
+    bl_label = 'Warcraft III'
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator_context = 'INVOKE_DEFAULT'
+        layout.label(text='Import')
+        _import_menu(self, context)
+        layout.separator()
+        layout.label(text='Export')
+        _export_menu(self, context)
+        layout.separator()
+        layout.label(text='Classic v800', icon='ARMATURE_DATA')
 
 
 class WC3_PT_tools(Panel):
@@ -299,7 +326,7 @@ def _export_menu(self, context):
 
 
 classes = (IMPORT_SCENE_OT_wc3, IMPORT_IMAGE_OT_wc3, EXPORT_SCENE_OT_wc3_mdx, EXPORT_SCENE_OT_wc3_mdl,
-           EXPORT_IMAGE_OT_wc3_blp, EXPORT_IMAGE_OT_wc3_tga, WC3_OT_clip, WC3_PT_tools, WC3_FH_model, WC3_FH_texture)
+           EXPORT_IMAGE_OT_wc3_blp, EXPORT_IMAGE_OT_wc3_tga, WC3_OT_clip, TOPBAR_MT_wc3, WC3_PT_tools, WC3_FH_model, WC3_FH_texture)
 
 
 def register():

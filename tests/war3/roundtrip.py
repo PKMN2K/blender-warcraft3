@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 from mathutils import Quaternion, Vector
 
-from war3_classic import codec, materials, motion, textures
+from war3_classic import codec, materials, motion, textures, native
 
 HERE = Path(__file__).resolve().parent
 OP = bpy.ops
@@ -53,6 +53,16 @@ def image_tests(out):
         op = getattr(OP.export_image, 'wc3_'+ext)
         done(op(filepath=str(path), image_name=image.name))
         check_image(path, colors)
+    if native.binary_path().is_file():
+        # Exercise the native encoder and every level, including the 1x1 tail.
+        jpg_out = out/'FourChannels.blp'
+        done(OP.export_image.wc3_blp(filepath=str(jpg_out), image_name=image.name, encoding='JPEG', quality=99))
+        payload = jpg_out.read_bytes()
+        assert struct.unpack_from('<2I', payload, 4) == (0, 8)
+        for i, expected in enumerate(textures._mips(colors)):
+            level = textures.decode_blp(payload, i)
+            assert level.shape == expected.shape and np.abs(level.astype(int) - expected).max() <= 5
+        print('PASS | native four-channel JPEG BLP1 output with alpha and rectangular mipmaps')
     rng = np.random.default_rng(42)
     full = rng.integers(0, 256, (256, 128, 4), dtype=np.uint8)
     encoded = textures.encode_blp(full)
